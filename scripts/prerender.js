@@ -224,7 +224,9 @@ function replaceListContainer(html, listClassMarker, newInnerHtml, extraAttr) {
   if (end < 0) return { html, ok: false };
   const openTag = m[0];
   // Replace open tag (přidat atribut data-prerendered) a inner content
-  const newOpenTag = `<div${m[1]}${extraAttr || ''}>`;
+  // Idempotence: atribut z předchozího běhu odstraň, jinak se při každém prerenderu přidá znovu
+  const attrs = extraAttr ? m[1].replace(/\s+data-prerendered="true"/g, '') : m[1];
+  const newOpenTag = `<div${attrs}${extraAttr || ''}>`;
   const replaced = html.slice(0, startIdx) + newOpenTag + '\n' + newInnerHtml + '\n' + html.slice(end - 6);
   return { html: replaced, ok: true };
 }
@@ -704,8 +706,12 @@ function prerenderTeamDetail(template, d) {
   html = setItemElementContent(html, 'h2', 'title', escapeHtml(jmeno)).html;
   html = setItemElementContent(html, 'div', 'content', resolveContentUrls(ensureHtml(d.popis || ''))).html;
   if (heroResolved) {
+    // Skutečná šířka fotky (měřeno 3. 12. 2026): mobil ~100vw−62px, tablet ~85vw, desktop ~560 px.
+    const teamSizes = '(max-width: 767px) calc(100vw - 62px), (max-width: 991px) 85vw, 560px';
+    const teamSrcset = thumbSrcset(heroResolved);
+    html = injectPreloadHero(html, heroResolved, { srcset: teamSrcset, sizes: teamSizes });
     html = setItemImg(html, 'featured-image', heroResolved, jmeno, 1280, 1600, 'high',
-      { srcset: thumbSrcset(heroResolved), sizes: '(max-width: 767px) 100vw, 800px' });
+      { srcset: teamSrcset, sizes: teamSizes });
   }
   html = setHreflang(html, csUrl, enUrl);
   if (enUrl) html = setLangSwitchHref(html, LANG === 'en' ? csUrl.replace(BASE_URL, '') : enUrl.replace(BASE_URL, ''), url.replace(BASE_URL, ''));

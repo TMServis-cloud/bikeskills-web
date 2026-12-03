@@ -383,8 +383,29 @@ html.cookies-show .cookie .banner-icon {
 @media (max-width: 991px) {
   .hero-home-v2 {
     background-image: url('../images/banner2021-mobile.jpg') !important;
+    background-image: image-set(url('../images/banner2021-mobile.avif') type('image/avif'), url('../images/banner2021-mobile.jpg') type('image/jpeg')) !important;
   }
 }
+/* AVIF (q50) je o 47 % (mobil) / 13 % (desktop) menší než JPEG; JPEG zůstává jako záloha. */
+@media (min-width: 992px) {
+  .hero-home-v2 {
+    background-image: url('../images/banner2021.jpg');
+    background-image: image-set(url('../images/banner2021.avif') type('image/avif'), url('../images/banner2021.jpg') type('image/jpeg'));
+  }
+}
+
+/* ============================================================
+ * CLS: tlačítko menu (lottie) má bez webflow.js výšku 10 px a po vykreslení
+ * animace 53 px → celá stránka poskočí o 43 px (Lighthouse CLS 0,12).
+ * Rezervujeme rozměry předem (změřeno 3. 12. 2026 na 412 px: 50×53, ikona 40×43).
+ * ============================================================ */
+@media (max-width: 991px) {
+  .menu-button.w-nav-button { min-height: 53px; box-sizing: border-box; }
+  .menu-button .lottie-animation-7 { width: 40px; height: 43px; }
+}
+/* Logo (lottie-animation-3) má bez webflow.js výšku 0 a po vykreslení 82 px na všech šířkách
+ * → na mobilu, kde je logo nad menu, posune menu i celý obsah o 83 px. */
+.navbar1 .brand.w-nav-brand { min-height: 82px; }
 
 /* ============================================================
  * Self-hosted Lobster (LCP critical path optimalizace)
