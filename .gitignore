@@ -1,12 +1,15 @@
-# Dependencies
-node_modules/
+# Dependencies (node_modules jsou symlinky do ~/.local-repos – bez lomítka na konci)
+node_modules
 
 # Firebase
 .firebase/
 firebase-debug.log*
 
-# OS
+# OS / Google Drive
 .DS_Store
+.fuse_hidden*
+* 2
+* 2.*
 Thumbs.db
 
 # IDE
@@ -28,3 +31,12 @@ scripts/serviceAccountKey.json
 # Media (deployed via Firebase CLI, not git)
 public/wp-content/
 sitemap-preview.xml
+
+# Lokální cache nástrojů
+.understand-anything/
+
+# Pracovní a dočasné soubory (nepatří do webu)
+_to_delete/
+shop-assets/
+scripts/*.pdf
+scripts/cleanup-*.txt

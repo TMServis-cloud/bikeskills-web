@@ -6,6 +6,7 @@
  *   - public/akce-archive.html (12 nejnovějších karet)
  *   - public/blog/<slug>/index.html (detail článku — kopie detail_post.html)
  *   - public/akce/<slug>/index.html (detail akce — kopie detail_akce.html)
+ *   - public/team/<slug>/index.html + public/en/team/<slug>/index.html (detail člena týmu)
  *
  * Idempotentní: opakované spuštění přepíše předchozí výstup.
  * Marker `data-prerendered="true"` na container říká cms-loader.js,
@@ -660,6 +661,58 @@ function prerenderAkceDetail(template, d) {
   return html;
 }
 
+function prerenderTeamDetail(template, d) {
+  const base = LANG === 'en' ? '/en/team/' : '/team/';
+  const url = `${BASE_URL}${base}${d.slug}`;
+  const csUrl = `${BASE_URL}/team/${d.slugCs || d.slug}`;
+  const enDoc = LANG === 'cs' ? EN_DOCS.team[d.slug] : null;
+  const enUrl = LANG === 'en' ? url : (enDoc ? `${BASE_URL}/en/team/${enDoc.slug || d.slug}` : null);
+  const jmeno = d.jmeno || '';
+  const bio = d.bio || d.popis || '';
+  const desc = plainText(bio, 160);
+  const seoTitle = `${jmeno} | BikeSkills ${LANG === 'en' ? 'Team' : 'Tým'}`;
+  const heroOrig = d.imageUrl;
+  const heroResolved = heroOrig ? resolveUrl(heroOrig) : null;
+  const hero = heroResolved || `${BASE_URL}/images/og-image.jpg`;
+
+  let html = template;
+  html = setTitle(html, seoTitle);
+  html = setMeta(html, 'description', desc, 'name');
+  html = setMeta(html, 'og:title', seoTitle);
+  html = setMeta(html, 'og:description', desc);
+  html = setMeta(html, 'og:image', hero);
+  html = setMeta(html, 'og:url', url);
+  html = setMeta(html, 'og:type', 'profile');
+  html = setMeta(html, 'twitter:title', seoTitle);
+  html = setMeta(html, 'twitter:description', desc);
+  html = setMeta(html, 'twitter:image', hero);
+  html = setCanonical(html, url);
+  html = injectJsonLd(html, {
+    '@context': 'https://schema.org', '@type': 'Person',
+    name: jmeno, description: plainText(bio, 200), image: hero, url,
+    memberOf: { '@type': 'Organization', name: 'BikeSkills', url: BASE_URL }
+  }, 'person');
+  html = injectJsonLd(html, {
+    '@context':'https://schema.org','@type':'BreadcrumbList',
+    itemListElement: [
+      {'@type':'ListItem',position:1,name:T().crumbHome,item: BASE_URL + T().home},
+      {'@type':'ListItem',position:2,name:LANG === 'en' ? 'Team' : 'Tým',item: BASE_URL + (LANG === 'en' ? '/en/team' : '/team')},
+      {'@type':'ListItem',position:3,name:jmeno,item:url}
+    ]
+  }, 'breadcrumb');
+
+  html = setItemElementContent(html, 'h2', 'title', escapeHtml(jmeno)).html;
+  html = setItemElementContent(html, 'div', 'content', resolveContentUrls(ensureHtml(d.popis || ''))).html;
+  if (heroResolved) {
+    html = setItemImg(html, 'featured-image', heroResolved, jmeno, 1280, 1600, 'high',
+      { srcset: thumbSrcset(heroResolved), sizes: '(max-width: 767px) 100vw, 800px' });
+  }
+  html = setHreflang(html, csUrl, enUrl);
+  if (enUrl) html = setLangSwitchHref(html, LANG === 'en' ? csUrl.replace(BASE_URL, '') : enUrl.replace(BASE_URL, ''), url.replace(BASE_URL, ''));
+  html = html.replace(/<html\b/, '<html data-prerendered="true"');
+  return html;
+}
+
 // ============================================================
 // Main
 // ============================================================
@@ -668,10 +721,12 @@ function ensureDir(dir) { fs.mkdirSync(dir, { recursive: true }); }
 async function main() {
   console.log('🔧 Prerender start');
 
-  const [clankySnap, akceSnap] = await Promise.all([
+  const [clankySnap, akceSnap, teamSnap] = await Promise.all([
     db.collection('clanky').get(),
-    db.collection('akce').get()
+    db.collection('akce').get(),
+    db.collection('team').get()
   ]);
+  const team = teamSnap.docs.map(d => d.data()).filter(d => d.slug);
 
   const clanky = clankySnap.docs.map(d => d.data())
     .filter(d => d.publikovano !== false && d.slug)
@@ -734,6 +789,15 @@ async function main() {
   }
   console.log(`  ✅ public/akce/<slug>/index.html — ${cnt} detail akcí`);
 
+  // 5. Detail člena týmu
+  const detailTeamTpl = fs.readFileSync(path.join(PUBLIC_DIR, 'detail_archive-team.html'), 'utf8');
+  for (const d of team) {
+    const dir = path.join(PUBLIC_DIR, 'team', d.slug);
+    ensureDir(dir);
+    fs.writeFileSync(path.join(dir, 'index.html'), prerenderTeamDetail(detailTeamTpl, d));
+  }
+  console.log(`  ✅ public/team/<slug>/index.html — ${team.length} členů týmu`);
+
   // ---------------- EN ----------------
   LANG = 'en';
   const clankyEn = clanky.map(d => toEn('clanky', d)).filter(Boolean);
@@ -751,6 +815,10 @@ async function main() {
     const tplAkce = fs.readFileSync(path.join(enDir, 'event-detail.html'), 'utf8');
     for (const d of akceEn) { const dir = path.join(enDir, 'events', d.slug); ensureDir(dir); fs.writeFileSync(path.join(dir, 'index.html'), prerenderAkceDetail(tplAkce, d)); }
     console.log(`  ✅ public/en/blog|events/<slug>/index.html — ${clankyEn.length} článků, ${akceEn.length} akcí`);
+    const teamEn = team.map(d => toEn('team', d)).filter(Boolean);
+    const tplTeam = fs.readFileSync(path.join(enDir, 'team-member.html'), 'utf8');
+    for (const d of teamEn) { const dir = path.join(enDir, 'team', d.slug); ensureDir(dir); fs.writeFileSync(path.join(dir, 'index.html'), prerenderTeamDetail(tplTeam, d)); }
+    console.log(`  ✅ public/en/team/<slug>/index.html — ${teamEn.length} členů týmu`);
     const missEn = clanky.length - clankyEn.length + akce.length - akceEn.length;
     if (missEn) console.log(`  ⚠️  ${missEn} položek bez EN překladu (node scripts/i18n/dump-cms.js --fetch)`);
   } else console.log('  ⚠️  public/en/ chybí — nejdřív node scripts/build-en.js');
