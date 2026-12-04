@@ -399,7 +399,9 @@ html.cookies-show .cookie .banner-icon {
  * animace 53 px → celá stránka poskočí o 43 px (Lighthouse CLS 0,12).
  * Rezervujeme rozměry předem (změřeno 3. 12. 2026 na 412 px: 50×53, ikona 40×43).
  * ============================================================ */
-@media (max-width: 991px) {
+/* Jen telefony do 479 px (logo nad menu). Od 480 px je logo vedle menu, tlačítko má 40×42 bez paddingu a nic neposouvá.
+ * Ověřeno 4. 12. 2026 na 39 stránkách × 11 šířkách (320–1350 px): hlavička na pixel stejná jako před úpravou. */
+@media (max-width: 479px) {
   .menu-button.w-nav-button { min-height: 53px; box-sizing: border-box; }
   .menu-button .lottie-animation-7 { width: 40px; height: 43px; }
 }
