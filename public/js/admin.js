@@ -6,7 +6,6 @@
 // ============================================================
 // FIREBASE CONFIG
 // ============================================================
-// TODO: Nahradit skutečnou konfigurací po vytvoření Firebase projektu
 const firebaseConfig = {
   apiKey: "AIzaSyD-DnZA0IV6S7iGTAayrMdxSyndNJ8JqZM",
   authDomain: "bikeskills-web.firebaseapp.com",
