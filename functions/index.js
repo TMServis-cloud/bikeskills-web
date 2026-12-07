@@ -327,7 +327,7 @@ exports.serveBlogDetail = functions
   });
 
 async function send404(res, lang) {
-  let body = lang === 'en' ? 'Article not found' : 'Článek nenalezen';
+  let body = lang === 'en' ? 'Page not found' : 'Stránka nenalezena';
   try {
     const r = await fetch(`${SITE_URL}/${lang === 'en' ? 'en/404.html' : '404.html'}`);
     if (r.ok) body = await r.text();
@@ -336,6 +336,58 @@ async function send404(res, lang) {
   res.set('Cache-Control', 'public, max-age=60');
   res.status(404).send(body);
 }
+
+// ============================================================
+// DETAIL FALLBACK – akce a tým bez předgenerované stránky (Hosting rewrite)
+// Předgenerované detaily (public/akce/<slug>/, public/team/<slug>/, EN obdoby)
+// servíruje Hosting přímo a tahle funkce se pro ně vůbec nevolá. Sem dojdou jen:
+//   - nová položka uložená v adminu po posledním prerenderu → 200 + JS šablona
+//   - neexistující / skrytá položka nebo hlubší cesta → skutečná 404
+// Dřív Hosting vracel prázdnou šablonu s 200 → GSC „Falešné 404“.
+// ============================================================
+const DETAIL_ROUTES = [
+  { re: /^\/akce\/([^\/]+)\/?$/,       col: 'akce', lang: 'cs', tpl: '/detail_akce' },
+  { re: /^\/en\/events\/([^\/]+)\/?$/, col: 'akce', lang: 'en', tpl: '/en/event-detail' },
+  { re: /^\/team\/([^\/]+)\/?$/,       col: 'team', lang: 'cs', tpl: '/detail_archive-team' },
+  { re: /^\/en\/team\/([^\/]+)\/?$/,   col: 'team', lang: 'en', tpl: '/en/team-member' }
+];
+
+async function detailExists(col, lang, slug) {
+  const field = (col === 'akce' && lang === 'en') ? 'slug_en' : 'slug';
+  const snap = await db.collection(col).where(field, '==', slug).limit(1).get();
+  if (snap.empty) return false;
+  const d = snap.docs[0].data();
+  if (col === 'akce' && d.aktivni === false) return false;
+  return true;
+}
+
+exports.serveDetailFallback = functions
+  .region('europe-west1')
+  .runWith({ memory: '256MB', timeoutSeconds: 30 })
+  .https.onRequest(async (req, res) => {
+    const lang = req.path.startsWith('/en/') ? 'en' : 'cs';
+    let route = null, slug = null;
+    for (const r of DETAIL_ROUTES) {
+      const m = req.path.match(r.re);
+      if (m) { route = r; slug = decodeURIComponent(m[1]).replace(/\.html$/, ''); break; }
+    }
+    try {
+      if (!route || !slug || !(await detailExists(route.col, route.lang, slug))) {
+        await send404(res, lang);
+        return;
+      }
+      const r = await fetch(SITE_URL + route.tpl);
+      if (!r.ok) throw new Error('template ' + route.tpl + ' → ' + r.status);
+      const html = await r.text();
+      res.set('Content-Type', 'text/html; charset=utf-8');
+      res.set('Cache-Control', 'public, max-age=60, s-maxage=300');
+      res.set('X-Prerender-Source', 'template-fallback');
+      res.status(200).send(html);
+    } catch (e) {
+      console.error('[serveDetailFallback]', req.path, e);
+      res.status(500).send('Server error');
+    }
+  });
 
 // ============================================================
 // TRANSLATE CONTENT (admin: tlačítko „Přeložit do AJ" a automatický překlad při uložení)

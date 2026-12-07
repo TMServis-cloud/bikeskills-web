@@ -959,15 +959,24 @@
       },
       {
         "source": "/en/blog/**",
-        "destination": "/en/blog-post.html"
+        "function": {
+          "functionId": "serveDetailFallback",
+          "region": "europe-west1"
+        }
       },
       {
         "source": "/en/events/**",
-        "destination": "/en/event-detail.html"
+        "function": {
+          "functionId": "serveDetailFallback",
+          "region": "europe-west1"
+        }
       },
       {
         "source": "/en/team/**",
-        "destination": "/en/team-member.html"
+        "function": {
+          "functionId": "serveDetailFallback",
+          "region": "europe-west1"
+        }
       },
       {
         "source": "/blog/*/",
@@ -985,15 +994,24 @@
       },
       {
         "source": "/blog/**",
-        "destination": "/detail_post.html"
+        "function": {
+          "functionId": "serveDetailFallback",
+          "region": "europe-west1"
+        }
       },
       {
         "source": "/akce/**",
-        "destination": "/detail_akce.html"
+        "function": {
+          "functionId": "serveDetailFallback",
+          "region": "europe-west1"
+        }
       },
       {
         "source": "/team/**",
-        "destination": "/detail_archive-team.html"
+        "function": {
+          "functionId": "serveDetailFallback",
+          "region": "europe-west1"
+        }
       }
     ],
     "headers": [

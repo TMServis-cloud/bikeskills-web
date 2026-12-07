@@ -72,6 +72,14 @@ function loc(d) {
 }
 async function locDetail(raw) { return loc(raw); }
 /** Detail: najde dokument podle slugu z URL (na /en/ podle slug_en). */
+/** Položka nenalezena → noindex, ať Google nehlásí prázdnou šablonu jako „Falešné 404“. */
+function markNotFound() {
+  try {
+    let m = document.querySelector('meta[name="robots"]');
+    if (!m) { m = document.createElement('meta'); m.setAttribute('name', 'robots'); document.head.appendChild(m); }
+    m.setAttribute('content', 'noindex');
+  } catch (_) {}
+}
 function findBySlug(col, slug) {
   const field = IS_EN && col !== 'team' ? 'slug_en' : 'slug';
   return db.collection(col).where(field, '==', slug).limit(1).get();
@@ -1204,6 +1212,7 @@ async function loadAkceDetail(slug) {
   try {
     const snapshot = await findBySlug('akce', slug);
     if (snapshot.empty) {
+      markNotFound();
       toggleEmpty(emptyEl, false);
       itemsList.innerHTML = '';
       return;
@@ -1661,7 +1670,7 @@ async function loadClankyList() {
 async function loadClanekDetail(slug) {
   try {
     const snapshot = await findBySlug('clanky', slug);
-    if (snapshot.empty) return;
+    if (snapshot.empty) { markNotFound(); return; }
 
     const data = await locDetail(snapshot.docs[0].data());
     setDetailLangSwitch(snapshot.docs[0].data(), 'clanky');
@@ -1906,7 +1915,7 @@ async function loadTeamDetail(slug) {
 
   try {
     const snapshot = await findBySlug('team', slug);
-    if (snapshot.empty) { container.innerHTML = '<p>' + t('Člen týmu nenalezen.') + '</p>'; return; }
+    if (snapshot.empty) { markNotFound(); container.innerHTML = '<p>' + t('Člen týmu nenalezen.') + '</p>'; return; }
 
     const data = await locDetail(snapshot.docs[0].data());
     setDetailLangSwitch(snapshot.docs[0].data(), 'team');
