@@ -717,5 +717,17 @@
  "{1}GDPR{2}{3}|{4}{5}Design by VKC{6}": "{1}GDPR{2}{3}|{4}{5}Design by VKC{6}",
  "{1} {2}Kontaktní údaje{3}": "{1} {2}Contact details{3}",
  "{1} {2}Kontaktujte nás{3}": "{1} {2}Contact us{3}",
- "na co se ptáte? *": "what is your question about? *"
+ "na co se ptáte? *": "what is your question about? *",
+ "rukavice - chrániče - trial": "gloves – protectors – trials",
+ "chrániče - rukavice - dresy": "protectors – gloves – jerseys",
+ "trialové rukavice": "trials gloves",
+ "dresy - kraťasy - trička": "jerseys – shorts – T-shirts",
+ "trička - mikiny - čepice": "T-shirts – hoodies – beanies",
+ "chrániče": "protectors",
+ "HEBO": "HEBO",
+ "CLEAN Trials 2.0": "CLEAN Trials 2.0",
+ "BONZ": "BONZ",
+ "Crewkerz": "Crewkerz",
+ "Hashtagg": "Hashtagg",
+ "WAW": "WAW"
 }
