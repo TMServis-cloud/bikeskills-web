@@ -31,7 +31,9 @@ function shopToEn(url) {
   // varianta voucheru — atributy mají v EN jiné názvy
   hash = hash.replace('42-hodnota_voucheru-', '42-voucher_value-').replace('54-typ_pdf_nebo_doruceni-bezne_pdf', '54-pdf_type_or_delivery-regular_pdf');
   p = p.replace(/^209--super-vyprodej/, '209-super-sale').replace(/^202-bikeskills-produkty/, '202-bikeskills-products').replace(/^266-brzdy/, '266-brakes');
-  return `${SHOP}/en/${p}${m[2] || ''}${hash}`;
+  // filtr podle značky – název filtru „Značka“ je v EN „Brand“
+  const query = (m[2] || '').replace(/([?&]q=)Zna(?:%C4%8D|č)ka-/i, '$1Brand-');
+  return `${SHOP}/en/${p}${query}${hash}`;
 }
 
 /** Převede interní/absolutní URL z CZ stránky na EN. Vrací null, pokud se nemá měnit. */
