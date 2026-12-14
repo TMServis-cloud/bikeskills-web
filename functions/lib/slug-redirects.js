@@ -10,6 +10,7 @@
 //    `stare_slugy` (resp. `stare_slugy_en`) a detailové funkce i serveLegacyRoot
 //    starou adresu přesměrují na novou místo 404.
 
+const SITE_URL = 'https://bikeskills.cz';
 const FIELD_HISTORY = { slug: 'stare_slugy', slug_en: 'stare_slugy_en' };
 
 // Kam vede detail dané kolekce (cs)
@@ -69,7 +70,7 @@ async function recordSlugChange(change) {
 
 function sendRedirect(res, location) {
   res.set('Cache-Control', 'public, max-age=3600, s-maxage=3600');
-  res.redirect(301, location);
+  res.redirect(301, location.startsWith('/') ? SITE_URL + location : location);
 }
 
 module.exports = { TARGET, findBySlug, recordSlugChange, sendRedirect };
