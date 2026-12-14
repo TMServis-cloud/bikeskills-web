@@ -225,6 +225,7 @@ const bucket = admin.storage().bucket();
 const STORAGE_PRERENDER_PATH = (slug, lang) => `prerendered-blog-v13/${lang === 'en' ? 'en/' : ''}${slug}/index.html`;
 const { prerenderClanekDetail } = require('./lib/clanek-detail');
 const { enOf, localize } = require('./lib/en-fields');
+const { TARGET, findBySlug, recordSlugChange, sendRedirect } = require('./lib/slug-redirects');
 const SITE_URL = 'https://bikeskills.cz';
 const DEFAULT_OG_IMAGE = `${SITE_URL}/images/og-image.jpg`;
 
@@ -272,8 +273,21 @@ exports.onClanekWrite = functions
         console.error(`[onClanekWrite] delete failed for ${p}:`, e.message);
       }
     }
+    // změna slugu → starý slug do `stare_slugy`, aby stará adresa přesměrovávala
+    await recordSlugChange(change).catch(e => console.error('[onClanekWrite] slug history:', e.message));
     return null;
   });
+
+// Stejná historie slugů pro akce a tým (stará adresa → 301 na novou)
+exports.onAkceSlugChange = functions
+  .region('europe-west1')
+  .firestore.document('akce/{docId}')
+  .onWrite((change) => recordSlugChange(change));
+
+exports.onTeamSlugChange = functions
+  .region('europe-west1')
+  .firestore.document('team/{docId}')
+  .onWrite((change) => recordSlugChange(change));
 
 // HTTP: serve detail clanku z Storage cache (s lazy regenerate pri cache miss)
 //   /blog/<csSlug>/  → česká verze
@@ -307,6 +321,12 @@ exports.serveBlogDetail = functions
       const snap = await db.collection('clanky').where(lang === 'en' ? 'slug_en' : 'slug', '==', slug).limit(1).get();
       const data = snap.empty ? null : snap.docs[0].data();
       if (!data || data.publikovano === false || (lang === 'en' && !enOf('clanky', data))) {
+        // článek mohl být přejmenován → 301 na aktuální slug
+        const moved = await findBySlug(db, 'clanky', slug, lang === 'en' ? 'slug_en' : 'slug');
+        if (moved && moved.renamed && (lang !== 'en' || enOf('clanky', moved.data))) {
+          sendRedirect(res, lang === 'en' ? `/en/blog/${encodeURIComponent(moved.slug)}` : TARGET.clanky(moved.slug));
+          return;
+        }
         await send404(res, lang);
         return;
       }
@@ -373,6 +393,14 @@ exports.serveDetailFallback = functions
     }
     try {
       if (!route || !slug || !(await detailExists(route.col, route.lang, slug))) {
+        if (route && slug) {
+          const field = (route.col === 'akce' && route.lang === 'en') ? 'slug_en' : 'slug';
+          const moved = await findBySlug(db, route.col, slug, field);
+          if (moved && moved.renamed) {
+            sendRedirect(res, req.path.replace(/[^\/]+\/?$/, '') + encodeURIComponent(moved.slug));
+            return;
+          }
+        }
         await send404(res, lang);
         return;
       }
@@ -385,6 +413,37 @@ exports.serveDetailFallback = functions
       res.status(200).send(html);
     } catch (e) {
       console.error('[serveDetailFallback]', req.path, e);
+      res.status(500).send('Server error');
+    }
+  });
+
+// ============================================================
+// LEGACY ROOT – staré WordPress adresy /<slug>/ (Hosting rewrite /* a /*/,
+// poslední v pořadí). Hosting sem pošle jen adresu o jedné úrovni, pro kterou
+// neexistuje žádný statický soubor. Podle Firestore: článek → /blog/<slug>/,
+// akce → /akce/<slug>, tým → /team/<slug> (i podle dřívějších slugů), jinak 404.
+// Nové položky z adminu jsou pokryté automaticky.
+// ============================================================
+exports.serveLegacyRoot = functions
+  .region('europe-west1')
+  .runWith({ memory: '256MB', timeoutSeconds: 30 })
+  .https.onRequest(async (req, res) => {
+    const m = req.path.match(/^\/([^\/]+)\/?$/);
+    let slug = null;
+    try { slug = m ? decodeURIComponent(m[1]).replace(/\.html?$/i, '') : null; } catch (_) {}
+    // soubory (obrázky, .php, favicony…) a nesmysly rovnou 404, bez dotazu do DB
+    if (!slug || slug.includes('.') || slug.length > 200 || !/^[\p{L}\p{N}_-]+$/u.test(slug)) {
+      await send404(res, 'cs');
+      return;
+    }
+    try {
+      for (const col of ['clanky', 'akce', 'team']) {
+        const hit = await findBySlug(db, col, slug);
+        if (hit) { sendRedirect(res, TARGET[col](hit.slug)); return; }
+      }
+      await send404(res, 'cs');
+    } catch (e) {
+      console.error('[serveLegacyRoot]', req.path, e);
       res.status(500).send('Server error');
     }
   });

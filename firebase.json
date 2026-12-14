@@ -1012,6 +1012,20 @@
           "functionId": "serveDetailFallback",
           "region": "europe-west1"
         }
+      },
+      {
+        "source": "/*",
+        "function": {
+          "functionId": "serveLegacyRoot",
+          "region": "europe-west1"
+        }
+      },
+      {
+        "source": "/*/",
+        "function": {
+          "functionId": "serveLegacyRoot",
+          "region": "europe-west1"
+        }
       }
     ],
     "headers": [
