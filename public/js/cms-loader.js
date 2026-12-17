@@ -82,7 +82,14 @@ function markNotFound() {
 }
 function findBySlug(col, slug) {
   const field = IS_EN && col !== 'team' ? 'slug_en' : 'slug';
-  return db.collection(col).where(field, '==', slug).limit(1).get();
+  return db.collection(col).where(field, '==', slug).limit(1).get().then(function (snap) {
+    // Bez spojení s Firestore vrátí get() PRÁZDNÝ výsledek z cache (fromCache) místo chyby.
+    // To není „položka neexistuje“ – nesmí to skončit u markNotFound() (noindex na existující stránce).
+    if (snap.empty && snap.metadata && snap.metadata.fromCache) {
+      throw new Error('Firestore nedostupný – výsledek jen z cache, položku nelze ověřit');
+    }
+    return snap;
+  });
 }
 /** Přepínač jazyka na detailu → protějšek v druhém jazyce (nebo výpis, když protějšek není). */
 function setDetailLangSwitch(raw, col) {
